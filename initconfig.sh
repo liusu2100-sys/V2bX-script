@@ -421,6 +421,13 @@ ask_cert_config() {
         [[ "${certdomain}" =~ ^[A-Za-z0-9*]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] && break
         echo -e "${red}域名格式不正确${plain}"
     done
+    # http、dns、self 模式由 V2bX 自动申请或生成证书，文件已存在时直接使用、不会重新申请，
+    # 所以按域名分开保存，避免同一台机器上不同域名的节点共用一份证书。通配符 * 换成 _
+    if [[ "${certmode}" != "file" ]]; then
+        certfile="${CONF_DIR}/cert/${certdomain//\*/_}.cer"
+        keyfile="${CONF_DIR}/cert/${certdomain//\*/_}.key"
+        echo -e "证书文件：${certfile}，私钥：${keyfile}"
+    fi
     case "${certmode}" in
         http|dns)
             read -rp "ACME 账户邮箱（用于证书到期提醒，可留空）：" certemail
@@ -1025,6 +1032,8 @@ EOF
     write_route_json "${audit}"
     write_sing_origin_json "${audit}"
     write_hy2_config
+    # http、dns、self 模式的证书都放在这里；V2bX 生成自签证书时不会自己创建目录
+    mkdir -p "${CONF_DIR}/cert"
     secure_conf_dir
 
     echo -e "${green}V2bX 配置文件生成完成：${CONF_DIR}/config.json${plain}"

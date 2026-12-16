@@ -144,6 +144,21 @@ check "使用 ReportMinTraffic 键名" '[[ "$(jq ".Nodes[0]|has(\"ReportMinTraff
 check "hy2 证书域名取自面板 server_name" '[[ "$(jq -r ".Nodes[1].CertConfig.CertDomain" "${cfg}")" == hy.example.com ]]'
 check "dns 模式写入 CF_DNS_API_TOKEN" '[[ "$(jq -r ".Nodes[1].CertConfig.DNSEnv.CF_DNS_API_TOKEN" "${cfg}")" == "cf\"tok\\en" ]]'
 check "trojan 使用 file 证书模式" '[[ "$(jq -r ".Nodes[2].CertConfig.CertMode" "${cfg}")" == file ]]'
+check "dns 模式证书按域名保存到 cert/" '[[ "$(jq -r ".Nodes[1].CertConfig.CertFile" "${cfg}")" == "${V2BX_CONF_DIR}/cert/hy.example.com.cer" && "$(jq -r ".Nodes[1].CertConfig.KeyFile" "${cfg}")" == "${V2BX_CONF_DIR}/cert/hy.example.com.key" ]]'
+check "file 模式默认路径不变" '[[ "$(jq -r ".Nodes[2].CertConfig.CertFile" "${cfg}")" == "${V2BX_CONF_DIR}/fullchain.cer" && "$(jq -r ".Nodes[2].CertConfig.KeyFile" "${cfg}")" == "${V2BX_CONF_DIR}/cert.key" ]]'
+check "生成配置时创建证书目录 cert/（self 模式需要）" '[[ -d "${V2BX_CONF_DIR}/cert" ]]'
+
+# --- 证书路径：自动申请 / 生成的证书按域名分开保存 ---
+cert_paths() {   # usage: cert_paths 模式编号 域名；输出 certfile|keyfile
+    # shellcheck disable=SC2154  # certfile / keyfile 由 source 进来的 ask_cert_config 赋值
+    printf '%s\n' "$1" "$2" "" "" "tok" | { ask_cert_config "" >/dev/null 2>&1; echo "${certfile}|${keyfile}"; }
+}
+# shellcheck disable=SC2034  # 在 check 的 eval 字符串中使用
+certdir="${V2BX_CONF_DIR}/cert"
+check "http 模式按域名生成证书路径" '[[ "$(cert_paths 1 a.example.com)" == "${certdir}/a.example.com.cer|${certdir}/a.example.com.key" ]]'
+check "dns 模式换域名后路径也不同" '[[ "$(cert_paths 2 b.example.com)" == "${certdir}/b.example.com.cer|${certdir}/b.example.com.key" ]]'
+check "self 模式通配符域名的 * 换成 _" '[[ "$(cert_paths 4 "*.example.com")" == "${certdir}/_.example.com.cer|${certdir}/_.example.com.key" ]]'
+check "file 模式回车使用原默认路径" '[[ "$(cert_paths 3 c.example.com)" == "${V2BX_CONF_DIR}/fullchain.cer|${V2BX_CONF_DIR}/cert.key" ]]'
 check "Cores 含 sing/hysteria2/xray" '[[ "$(jq -c "[.Cores[].Type]|sort" "${cfg}")" == "[\"hysteria2\",\"sing\",\"xray\"]" ]]'
 check "启用审计时 route.json 含域名规则" '[[ $(jq "[.rules[]|select(.domain)]|length" "${V2BX_CONF_DIR}/route.json") -eq 1 ]]'
 check "hy2 ACL 不依赖 geo 文件" '! grep -q "geoip\|geosite" "${V2BX_CONF_DIR}/hy2config.yaml"'
