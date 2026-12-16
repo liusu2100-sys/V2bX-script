@@ -263,6 +263,8 @@ bash <(curl -Ls https://raw.githubusercontent.com/liusu2100-sys/V2bX-script/main
 - **3. file**：使用已有的证书文件（默认 `/etc/V2bX/fullchain.cer`、`/etc/V2bX/cert.key`）。
 - **4. self**：自动生成自签名证书，客户端需允许不安全证书，不推荐。
 
+http、dns、self 模式的证书按域名保存在 `/etc/V2bX/cert/<域名>.cer` 和 `/etc/V2bX/cert/<域名>.key`（通配符域名的 `*` 换成 `_`），同一台机器上不同域名的节点各用各的证书。
+
 向导完成后会生成：`/etc/V2bX/config.json`、`dns.json`、`custom_outbound.json`、`route.json`、`sing_origin.json`、`hy2config.yaml`（均为 600 权限，目录 700；出站的 IPv4 / IPv6 策略按服务器是否有公网 IPv6 自动选择），并自动 **重启 V2bX**。之后可随时用 `V2bX check` 再次检测所有节点的对接状态。
 
 > 本地审计规则默认只阻断 **内网 / 回环地址**（防止用户借节点访问服务器内网或云厂商元数据接口 169.254.169.254）和 **BT 下载**。原版那份大而全的域名屏蔽列表（会屏蔽 gov / bank / taobao / 360 等）改为可选；更推荐在 Xboard「路由管理」中按节点统一下发审计规则。
@@ -379,8 +381,8 @@ bash <(curl -Ls https://raw.githubusercontent.com/liusu2100-sys/V2bX-script/main
                 "CertMode": "http",
                 "RejectUnknownSni": false,
                 "CertDomain": "node.example.com",
-                "CertFile": "/etc/V2bX/fullchain.cer",
-                "KeyFile": "/etc/V2bX/cert.key",
+                "CertFile": "/etc/V2bX/cert/node.example.com.cer",
+                "KeyFile": "/etc/V2bX/cert/node.example.com.key",
                 "Email": "v2bx@github.com",
                 "Provider": "cloudflare",
                 "DNSEnv": {
@@ -401,7 +403,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/liusu2100-sys/V2bX-script/main
 | --- | --- |
 | `CertMode` | `none`：不使用 TLS（Shadowsocks、Reality 节点用这个）；`http`：通过 HTTP 自动申请，需要 **80 端口**；`dns`：通过 DNS 服务商 API 自动申请；`file`：使用 `CertFile`/`KeyFile` 指定的已有证书；`self`：路径下没有文件时自动生成自签名证书 |
 | `CertDomain` | 证书域名，应与面板中节点地址/SNI 使用的域名一致，例如 `node.example.com` |
-| `CertFile` / `KeyFile` | 证书和私钥路径。`self` 模式下请把你的证书放到这里；自动申请的证书也会保存到这里 |
+| `CertFile` / `KeyFile` | 证书和私钥路径。`file` 模式下请把你的证书放到这里；`http`、`dns`、`self` 模式自动申请或生成的证书也保存到这里，文件已存在时直接使用、不会重新申请，所以不同域名的节点要用不同的路径 |
 | `Email` | 申请证书时使用的邮箱 |
 | `Provider` | `dns` 模式的 DNS 服务商，名称见 <https://go-acme.github.io/lego/dns/>（如 `cloudflare`） |
 | `DNSEnv` | `dns` 模式需要的环境变量（向导生成的 `"EnvName": "env1"` 只是占位，**必须替换**） |
@@ -414,8 +416,8 @@ bash <(curl -Ls https://raw.githubusercontent.com/liusu2100-sys/V2bX-script/main
     "CertMode": "dns",
     "RejectUnknownSni": false,
     "CertDomain": "node.example.com",
-    "CertFile": "/etc/V2bX/fullchain.cer",
-    "KeyFile": "/etc/V2bX/cert.key",
+    "CertFile": "/etc/V2bX/cert/node.example.com.cer",
+    "KeyFile": "/etc/V2bX/cert/node.example.com.key",
     "Email": "you@example.com",
     "Provider": "cloudflare",
     "DNSEnv": {
@@ -424,7 +426,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/liusu2100-sys/V2bX-script/main
 }
 ```
 
-`self` 模式：把证书文件上传后放到对应位置，例如：
+`file` 模式：把证书文件上传后放到对应位置，例如：
 
 ```bash
 cp 你的证书.pem /etc/V2bX/fullchain.cer
